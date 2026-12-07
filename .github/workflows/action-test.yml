@@ -148,10 +148,27 @@ jobs:
             echo "moved: HEAD $(git -C "$dir" rev-parse --short HEAD), base A $(git -C "$dir" rev-parse --short "$(cat "$repos/moved-base-sha")")"
           }
 
+          edit_nextdiff() {
+            npm install --package-lock-only --ignore-scripts --save-exact next@16.4.5
+            if git diff --quiet; then
+              echo "nextdiff edit changed nothing" >&2
+              return 1
+            fi
+          }
+
+          make_plain_repo() {
+            local dir="$repos/plain"
+            init_repo "$dir"
+            test "$(git -C "$dir" rev-list --parents -n 1 HEAD | wc -w)" -eq 1
+            echo "plain: HEAD $(git -C "$dir" rev-parse --short HEAD), not a merge commit"
+          }
+
           make_repo clean edit_clean
           make_repo regress edit_regress
           make_repo same edit_same
           make_moved_repo
+          make_repo nextdiff edit_nextdiff
+          make_plain_repo
 
           # A strict limit for scenario (c): any growth at all fails.
           printf '{ "rules": [ { "match": "**", "limit": "+0 B" } ] }\n' > "$RUNNER_TEMP/zero-growth.config.json"
@@ -271,3 +288,74 @@ jobs:
           test -s "$RUNNER_TEMP/bundle-gate.md"
           test -s "$RUNNER_TEMP/base.json.gz"
           test -s "$RUNNER_TEMP/head.json.gz"
+
+      - name: Reset action output files
+        run: rm -f "$RUNNER_TEMP/bundle-gate.md" "$RUNNER_TEMP/base.json.gz" "$RUNNER_TEMP/head.json.gz"
+
+      - name: Incomparable snapshots
+        id: nextdiff
+        uses: ./
+        with:
+          working-directory: ${{ steps.repos.outputs.dir }}/nextdiff/web
+          package: ${{ steps.pack.outputs.tarball }}
+
+      - name: Assert incomparable snapshots were not measured
+        env:
+          BREACHED: ${{ steps.nextdiff.outputs.breached }}
+          EXIT_CODE: ${{ steps.nextdiff.outputs.exit-code }}
+          BASE_SHA: ${{ steps.nextdiff.outputs.base-sha }}
+          HEAD_SHA: ${{ steps.nextdiff.outputs.head-sha }}
+        run: |
+          set -euo pipefail
+          test "$BREACHED" = "false"
+          test "$EXIT_CODE" = "3"
+          test -n "$BASE_SHA"
+          test -n "$HEAD_SHA"
+          test -s "$RUNNER_TEMP/bundle-gate.md"
+
+      - name: Reset action output files
+        run: rm -f "$RUNNER_TEMP/bundle-gate.md" "$RUNNER_TEMP/base.json.gz" "$RUNNER_TEMP/head.json.gz"
+
+      - name: Base cannot be analyzed
+        id: basefail
+        uses: ./
+        with:
+          working-directory: ${{ steps.repos.outputs.dir }}/clean/web
+          package: ${{ steps.pack.outputs.tarball }}
+          install-command: "exit 1"
+
+      - name: Assert unanalyzable base was not measured
+        env:
+          BREACHED: ${{ steps.basefail.outputs.breached }}
+          EXIT_CODE: ${{ steps.basefail.outputs.exit-code }}
+          BASE_SHA: ${{ steps.basefail.outputs.base-sha }}
+          HEAD_SHA: ${{ steps.basefail.outputs.head-sha }}
+        run: |
+          set -euo pipefail
+          test "$BREACHED" = "false"
+          test "$EXIT_CODE" = "3"
+          test -n "$BASE_SHA"
+          test -n "$HEAD_SHA"
+
+      - name: Reset action output files
+        run: rm -f "$RUNNER_TEMP/bundle-gate.md" "$RUNNER_TEMP/base.json.gz" "$RUNNER_TEMP/head.json.gz"
+
+      - name: No base commit
+        id: plain
+        uses: ./
+        with:
+          working-directory: ${{ steps.repos.outputs.dir }}/plain/web
+          package: ${{ steps.pack.outputs.tarball }}
+
+      - name: Assert missing base commit was not measured
+        env:
+          BREACHED: ${{ steps.plain.outputs.breached }}
+          EXIT_CODE: ${{ steps.plain.outputs.exit-code }}
+          BASE_SHA: ${{ steps.plain.outputs.base-sha }}
+          HEAD_SHA: ${{ steps.plain.outputs.head-sha }}
+        run: |
+          set -euo pipefail
+          test "$BREACHED" = "false"
+          test "$EXIT_CODE" = "3"
+          test -z "$BASE_SHA"
+          test -z "$HEAD_SHA"

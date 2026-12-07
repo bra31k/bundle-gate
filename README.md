@@ -102,10 +102,10 @@ npx bundle-gate diff <base> <head> [--config <file>] [--format text|markdown|jso
 - `--top`: rows in each module list (eager and async, for each route), in every format, including JSON. Default 10.
 - `--min-change`: changes below this size are counted as unchanged, so a smaller decrease is not shown as smaller. Module lists of routes that exist on both sides leave such modules out. Limits are still judged on exact bytes. Default `100 B`.
 - `--all`: also list unchanged routes and routes without client JS. The "Other changes" group is then named "All other routes". Text output also shows module lists under every route that has them, not only under failing ones.
-- `--no-fail`: exit 0 even when a route is over its limit. Errors still exit 2.
+- `--no-fail`: exit 0 even when a route is over its limit. It only concerns limits: errors still exit 2, and a skipped comparison still exits 3.
 - `--annotations`: the GitHub Actions annotation level for failing routes. Default `error`. Only used when `GITHUB_ACTIONS=true`.
 
-`diff` skips the comparison, with a warning and exit code 0, when the two snapshots cannot be compared: different Next.js versions, different analyzer flags or a different analyzer format.
+`diff` skips the comparison, with a "not measured" warning and exit code 3, when the two snapshots cannot be compared: different Next.js versions, different analyzer flags or a different analyzer format.
 
 ### Report
 
@@ -121,9 +121,10 @@ The JSON result has a `kind` in each item of `failures` (`growth`, `growth-perce
 
 | Code | Meaning |
 |---|---|
-| `0` | no route is over its limit, or the comparison was skipped |
+| `0` | no route is over its limit |
 | `1` | at least one route is over its limit |
 | `2` | an error: bad config, unreadable snapshot, analyzer failure |
+| `3` | not measured: the comparison was skipped |
 
 ## GitHub Action
 
@@ -159,7 +160,7 @@ jobs:
           working-directory: apps/web
 ```
 
-The action installs the CLI version it was released with, so `uses: bra31k/bundle-gate@v0.2.0` always runs CLI 0.2.0. It snapshots base and head, each in its own git worktree, runs `diff` and writes the Markdown result to the job summary. Both sides run in the same job with the same environment, and nothing is cached between runs.
+The action installs the CLI version it was released with, so `uses: bra31k/bundle-gate@v0.3.0` always runs CLI 0.3.0. It snapshots base and head, each in its own git worktree, runs `diff` and writes the Markdown result to the job summary. Both sides run in the same job with the same environment, and nothing is cached between runs.
 
 Inputs, all optional:
 
@@ -170,12 +171,12 @@ Inputs, all optional:
 | `install-command` | `npm ci` | Installs dependencies, run in the app directory on both sides. Empty skips it. |
 | `prepare` | empty | Runs before each snapshot. Use it to generate files that exist only in your head checkout, such as `.env.production`. |
 | `dist-dir` | empty | The app's `distDir`, when it is not `.next`. |
-| `package` | `bundle-gate@0.2.0` | The CLI version released with this action. A version, a tarball path or any npm spec works. |
+| `package` | `bundle-gate@0.3.0` | The CLI version released with this action. A version, a tarball path or any npm spec works. |
 | `fail-on-breach` | `true` | Set to `false` to report breaches without failing the job. |
 
-Outputs: `breached` (`true` or `false`), `exit-code` (the exit code of `diff`), and `head-sha` and `base-sha` (the commits that were compared, empty when the action skipped).
+Outputs: `breached` (`true` or `false`), `exit-code` (the exit code of `diff`, or 3 when nothing was measured, including when `diff` did not run), and `head-sha` and `base-sha` (the head and base commits, empty only when there was no base commit).
 
-If the base commit cannot be analyzed, for example because it uses an older Next.js, the action prints a warning and succeeds without a check. The same happens when HEAD is not a merge commit or a parent is missing. A failure on the head side, or a tool error, fails the job.
+If the base commit cannot be analyzed, for example because it uses an older Next.js, the action shows a "not measured" warning, sets `exit-code` to 3 and the job still succeeds. The same happens when there is no base commit, for example because HEAD is not a merge commit or a parent is missing, and when the two snapshots cannot be compared. A failure on the head side, or a tool error, fails the job.
 
 ### Analyzer report
 
