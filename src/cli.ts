@@ -39,7 +39,7 @@ diff options:
   --no-fail            exit 0 even when a route is over its limit
   --annotations <l>    GitHub annotation per failing route: error | warning | off (default: error)
 
-Exit codes: 0 pass or skipped, 1 a route is over its limit, 2 error.
+Exit codes: 0 pass, 1 a route is over its limit, 2 error, 3 not measured (comparison skipped).
 `;
 
 class UsageError extends Error {
@@ -178,7 +178,7 @@ async function diffCommand(args: string[]): Promise<number> {
 
   for (const w of result.warnings) warn(w);
   if (result.status === "skipped") {
-    for (const reason of result.reasons) warn(`comparison skipped: ${reason}`);
+    for (const reason of result.reasons) warn(`bundle-gate: not measured, comparison skipped: ${reason}`);
   } else if (inActions && level !== "off") {
     for (const r of result.routes) {
       if (!r.failed) continue;
@@ -196,8 +196,8 @@ async function diffCommand(args: string[]): Promise<number> {
     io.out(render(result, format, all, color));
   }
 
-  const breached = result.status === "compared" && result.totals.failed > 0;
-  return breached && !values["no-fail"] ? 1 : 0;
+  if (result.status === "skipped") return 3;
+  return result.totals.failed > 0 && !values["no-fail"] ? 1 : 0;
 }
 
 async function main(argv: string[]): Promise<number> {

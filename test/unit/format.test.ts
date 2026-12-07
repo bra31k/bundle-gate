@@ -367,13 +367,14 @@ test("skipped: text prints only the reasons, markdown uses NOTE and WARNING bloc
   const text = formatText(r, { all: false });
   assert.equal(text.split("\n\n").length, 2);
   assert.match(text, /^bundle-gate skipped the comparison: Next versions differ \(base 16\.4\.6, head 16\.5\.0\)\./);
-  assert.match(text, /this is not a failure\.\n$/);
+  assert.match(text, / No route was judged\.\n$/);
+  assert.doesNotMatch(text, /not a failure/);
   assert.doesNotMatch(text, /eager client JS/);
 
   const md = formatMarkdown(r, { all: false });
   assert.match(
     md,
-    /^### bundle-gate: comparison skipped\n\n> \[!NOTE\]\n> bundle-gate skipped the comparison: Next versions differ .*\n>\n> bundle-gate skipped the comparison: Analyzer flag --experimental-app-only differs .*\n\n> \[!WARNING\]\n> - rules\[0\] pattern "\/nothing": matches no route\n$/,
+    /^### bundle-gate: not measured\n\n> \[!NOTE\]\n> bundle-gate skipped the comparison: Next versions differ .*\n>\n> bundle-gate skipped the comparison: Analyzer flag --experimental-app-only differs .*\n\n> \[!WARNING\]\n> - rules\[0\] pattern "\/nothing": matches no route\n$/,
   );
 });
 

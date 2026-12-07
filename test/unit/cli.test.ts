@@ -156,13 +156,18 @@ test("errors exit 2 without a stack trace", () => {
   assert.match(debug.stderr, /\n\s+at /);
 });
 
-test("skipped comparison exits 0 with a warning", () => {
+test("skipped comparison exits 3 with a warning, also with --no-fail and --format json", () => {
   const r = run(["diff", "base.json.gz", "next17.json"]);
-  assert.equal(r.code, 0);
+  assert.equal(r.code, 3);
   assert.match(r.stdout, /skipped the comparison: Next versions differ/);
-  assert.match(r.stderr, /^warning: comparison skipped: Next versions differ/m);
+  assert.match(r.stderr, /^warning: bundle-gate: not measured, comparison skipped: Next versions differ/m);
   const gh = run(["diff", "base.json.gz", "next17.json"], { GITHUB_ACTIONS: "true" });
-  assert.match(gh.stderr, /^::warning::comparison skipped: Next versions differ/m);
+  assert.equal(gh.code, 3);
+  assert.match(gh.stderr, /^::warning::bundle-gate: not measured, comparison skipped: Next versions differ/m);
+  assert.equal(run(["diff", "base.json.gz", "next17.json", "--no-fail"]).code, 3);
+  const json = run(["diff", "base.json.gz", "next17.json", "--format", "json"]);
+  assert.equal(json.code, 3);
+  assert.equal(JSON.parse(json.stdout).status, "skipped");
 });
 
 test("GitHub annotations and lint warnings", () => {

@@ -183,7 +183,7 @@ function pad(text: string, width: number, right = false): string {
 
 function skippedParagraphs(result: Extract<DiffResult, { status: "skipped" }>): string[] {
   return result.reasons.map(
-    (reason) => `bundle-gate skipped the comparison: ${reason} No route was judged; this is not a failure.`,
+    (reason) => `bundle-gate skipped the comparison: ${reason} No route was judged.`,
   );
 }
 
@@ -330,7 +330,7 @@ function warningBlock(warnings: string[]): string[] {
 export function formatMarkdown(result: DiffResult, opts: FormatOptions): string {
   if (result.status === "skipped") {
     const out = [
-      "### bundle-gate: comparison skipped",
+      "### bundle-gate: not measured",
       "",
       "> [!NOTE]",
       skippedParagraphs(result)
